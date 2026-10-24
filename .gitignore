@@ -1,0 +1,21 @@
+# Datasets, checkpoints and logs are large and re-downloadable; never commit them.
+data/raw/
+data/processed/
+checkpoints/
+*.pt
+*.pth
+*.safetensors
+*.zip
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+*.egg-info/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+logs/
