@@ -1,4 +1,8 @@
-# Python 3.11. Only what the scripts in scripts/ use today. Add the rest (torch, transformers, ...)
+# Python 3.11. Only what the scripts and notebooks use today. Add the rest (torch, transformers, ...)
 # when we reach the phases that need them, and pin versions once the pipeline has been tested.
 numpy
 Pillow
+
+# Notebooks
+matplotlib
+ipykernel

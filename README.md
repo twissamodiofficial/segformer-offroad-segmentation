@@ -6,7 +6,8 @@ Fine-tuning a pretrained SegFormer for semantic segmentation of off-road and rur
 ## Data setup
 
 Run these from the repo root. Create a Python 3.11 virtual environment and
-`pip install -r requirements.txt` first (NumPy and Pillow are all the steps below need).
+`pip install -r requirements.txt` first (steps 1-5 only need NumPy and Pillow; the notebook also
+needs Matplotlib and ipykernel).
 
 1. **Download GOOSE 2D (train + val, about 25 GB of zips).** Check free disk space first; extracting
    needs roughly as much again. `--delete-zips` removes each zip after it is extracted.
@@ -35,6 +36,19 @@ Run these from the repo root. Create a Python 3.11 virtual environment and
    ```
    python3 scripts/merge_labels.py
    ```
+
+5. **Make half-size copies for training.** Scales every frame by exactly 0.5 (2048x1000 to 1024x500,
+   no cropping): images with the BOX filter (average of each 2x2 block), saved as JPEG quality 95;
+   masks with nearest-neighbour so labels are never blended. The full-size masks from step 4 are
+   kept: validation and test are scored against them, with the model's output scores upsampled.
+   Writes `data/processed/half/` (about 1.5 GB).
+   ```
+   python3 scripts/resize_data.py
+   ```
+
+6. **Check the result by eye.** Open `notebooks/01_data_check.ipynb`: it shows images with their mask
+   overlaid, checks that half-size and full-size masks agree, and confirms each scene is in one split.
+   Measured dataset statistics are in `results/data_facts.md`.
 
 Raw and processed data live under `data/raw/` and `data/processed/`, which are gitignored.
 `data/manifest.csv` is committed so the split stays frozen.
