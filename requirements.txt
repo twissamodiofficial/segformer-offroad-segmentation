@@ -1,5 +1,5 @@
 # Python 3.11. Only what the scripts, notebooks and tests use today. Add the rest (transformers, ...)
-# when we reach the phases that need them. torch, torchvision, torchmetrics and pytest are pinned to the
+# when we reach the phases that need them. torch, torchvision, torchmetrics, transformers and pytest are pinned to the
 # versions the metric tests passed with; the others are not pinned yet.
 numpy
 Pillow
@@ -9,6 +9,7 @@ torch==2.14.1
 torchmetrics==1.9.0
 pytest==9.1.1
 torchvision==0.29.1
+transformers==5.20.2
 
 # Notebooks
 matplotlib

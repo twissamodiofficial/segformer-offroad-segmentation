@@ -75,6 +75,11 @@ class GooseSegmentationDataset(Dataset):
     def __len__(self) -> int:
         return len(self.rows)
 
+    def half_mask(self, index: int) -> torch.Tensor:
+        """Just the half-size training mask (no image, no augmentation), int64 (500, 1024)."""
+        row = self.rows[index]
+        return self._load_mask(self.processed_root / "masks" / row["scene"] / Path(row["label_path"]).name)
+
     def __getitem__(self, index: int):
         """(image, mask), or (image, full_mask, scene) if return_full_mask.
 
