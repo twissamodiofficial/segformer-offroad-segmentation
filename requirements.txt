@@ -1,7 +1,14 @@
-# Python 3.11. Only what the scripts and notebooks use today. Add the rest (torch, transformers, ...)
-# when we reach the phases that need them, and pin versions once the pipeline has been tested.
+# Python 3.11. Only what the scripts, notebooks and tests use today. Add the rest (transformers, ...)
+# when we reach the phases that need them. torch, torchvision, torchmetrics and pytest are pinned to the
+# versions the metric tests passed with; the others are not pinned yet.
 numpy
 Pillow
+
+# Data pipeline, metrics and tests
+torch==2.14.1
+torchmetrics==1.9.0
+pytest==9.1.1
+torchvision==0.29.1
 
 # Notebooks
 matplotlib
