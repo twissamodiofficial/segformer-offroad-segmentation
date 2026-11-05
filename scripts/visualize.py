@@ -57,7 +57,7 @@ def main():
     indices = np.random.default_rng(args.seed).choice(len(dataset), size=min(args.n, len(dataset)), replace=False)
     print("val frame indices:", indices.tolist())
 
-    figure, axes = plt.subplots(len(indices), 4, figsize=(16, 2.2 * len(indices) + 0.8), squeeze=False)
+    figure, axes = plt.subplots(len(indices), 4, figsize=(19, 2.4 * len(indices) + 0.8), squeeze=False)
     for column, title in enumerate(("Photo", "Ground truth", "Prediction", "Errors")):
         axes[0, column].set_title(title)
 
@@ -74,7 +74,15 @@ def main():
 
         metrics = SegmentationMetrics(NUM_CLASSES)
         metrics.update(prediction[None], truth[None])
-        frame_miou = metrics.compute()["mean_iou"]  # over the classes present in this frame only
+        scores = metrics.compute()
+        # Per-frame numbers, not a per-frame mean IoU: that mean gives a 20-pixel class the same weight as
+        # a 250,000-pixel one, so a frame that looks perfect can score 0.4. Instead list each class's IoU
+        # next to its share of the frame, so a 0.00 on a tiny class is visibly a tiny class.
+        labelled_pixels = int(scores["support"].sum())
+        lines = [f"{scene}", f"#{index}", f"pixel accuracy {scores['pixel_accuracy']:.1%}", ""]
+        for name, iou, pixels in zip(CLASS_NAMES, scores["iou"].tolist(), scores["support"].tolist()):
+            if pixels > 0:  # a class absent from this frame has no IoU
+                lines.append(f"{name:<21} IoU {iou:.2f}  {pixels / labelled_pixels:6.2%}")
 
         photo, truth_np, prediction_np = to_photo(image), truth.numpy(), prediction.numpy()
         panels = (photo, overlay(photo, truth_np), overlay(photo, prediction_np), error_map(prediction_np, truth_np))
@@ -82,13 +90,14 @@ def main():
             axes[row, column].imshow(panel)
             axes[row, column].set_xticks([])
             axes[row, column].set_yticks([])
-        axes[row, 0].set_ylabel(f"{scene}\n#{index}\nmIoU {frame_miou:.2f}", rotation=0, ha="right", va="center", fontsize=8)
+        axes[row, 0].set_ylabel("\n".join(lines), rotation=0, ha="right", va="center", fontsize=7,
+                                fontfamily="monospace", labelpad=8)
 
     legend = [Patch(color=color, label=name) for color, name in zip(CLASS_COLORS_HEX, CLASS_NAMES)]
     legend += [Patch(color="#555555", label="correct"), Patch(color="#ffffff", ec="#999999", label="wrong"),
                Patch(color="#000000", label="unlabelled")]
     figure.legend(handles=legend, loc="lower center", ncol=6, frameon=False, fontsize=9)
-    figure.tight_layout(rect=(0.04, 0.07, 1, 1))
+    figure.tight_layout(rect=(0.04, 0.05, 1, 1))
     figure.savefig(out, dpi=110)
     print("saved", out)
 
