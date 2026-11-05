@@ -1,3 +1,5 @@
+import math
+
 import pytest
 import torch
 from torch.utils.data import Dataset
@@ -116,3 +118,10 @@ def test_best_checkpoint_holds_scores_and_no_optimizer_state(tmp_path):
     assert set(best["scores"]) == {"overall", "per_scene"}
     assert best["scores"]["overall"]["mean_iou"] == best["best_miou"]  # the scores belong to the best step
 
+
+
+def test_training_with_a_dice_term_runs_and_logs_finite_losses(tmp_path):
+    result, logs = run(tmp_path, total_steps=6, dice_weight=1.0)
+    losses = [e["train_loss"] for e in logs if isinstance(e, dict) and "train_loss" in e]
+    assert result["step"] == 6 and len(losses) == 6
+    assert all(math.isfinite(loss) for loss in losses)

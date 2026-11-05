@@ -32,6 +32,7 @@ class TrainConfig:
     lr: float = 6.0e-5  # encoder rate; the head gets lr * head_lr_mult
     head_lr_mult: float = 10.0
     weight_decay: float = 0.01
+    dice_weight: float = 0.0  # loss = cross-entropy + dice_weight * Dice loss; 0 is plain cross-entropy
     eval_every: int = 1000
     log_every: int = 50
     num_workers: int = 0
@@ -56,6 +57,7 @@ class TrainConfig:
         _check_number("lr", self.lr, allow_zero=False)
         _check_number("head_lr_mult", self.head_lr_mult, allow_zero=False)
         _check_number("weight_decay", self.weight_decay, allow_zero=True)
+        _check_number("dice_weight", self.dice_weight, allow_zero=True)
         if self.model not in MODEL_CHECKPOINTS:
             raise ValueError(f"model must be one of {list(MODEL_CHECKPOINTS)}, got {self.model!r}")
         if self.wandb not in ("off", "offline", "online"):

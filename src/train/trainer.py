@@ -19,6 +19,7 @@ def train_step(
     masks: torch.Tensor,
     device: str = "cpu",
     amp_dtype: torch.dtype | None = None,
+    dice_weight: float = 0.0,
 ) -> float:
     """Forward, loss, backward, update on one batch. Returns the loss as a plain number.
 
@@ -32,7 +33,7 @@ def train_step(
     optimizer.zero_grad(set_to_none=True)  # gradients add up across calls unless cleared
     with torch.autocast(device_type=torch.device(device).type, dtype=amp_dtype, enabled=amp_dtype is not None):
         logits = model(images)
-    loss = segmentation_loss(logits.float(), masks)
+    loss = segmentation_loss(logits.float(), masks, dice_weight)
 
     loss.backward()  # fills param.grad for every parameter
     optimizer.step()  # moves each parameter using its gradient and its group's learning rate
@@ -92,6 +93,7 @@ def train(
     lr: float = 6e-5,
     head_lr_mult: float = 10.0,
     weight_decay: float = 0.01,
+    dice_weight: float = 0.0,
     eval_every: int = 1000,
     eval_batch_size: int = 4,
     log_every: int = 50,
@@ -139,7 +141,8 @@ def train(
 
     while step < total_steps:
         for images, masks in loader:
-            recent_losses.append(train_step(model, optimizer, scheduler, images, masks, device, amp_dtype))
+            recent_losses.append(
+                train_step(model, optimizer, scheduler, images, masks, device, amp_dtype, dice_weight))
             step += 1
 
             if step % log_every == 0:

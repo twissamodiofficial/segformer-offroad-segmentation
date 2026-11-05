@@ -48,6 +48,7 @@ def test_bad_wandb_mode_is_rejected():
     {"train_limit": 0},  # must not silently mean "no limit"
     {"lr": 0.0},
     {"weight_decay": -0.1},
+    {"dice_weight": -1.0},
 ])
 def test_bad_numbers_are_rejected(settings):
     with pytest.raises(ValueError):
@@ -66,6 +67,14 @@ def test_load_config_rejects_a_module_without_config(tmp_path, monkeypatch):
         load_config(name)
 
 
-@pytest.mark.parametrize("module_name", ["configs.train.smoke", "configs.train.timing_b0"])
+@pytest.mark.parametrize("module_name", ["configs.train.smoke", "configs.train.timing_b0", "configs.train.b0_main",
+                                         "configs.train.b0_dice"])
 def test_shipped_configs_are_valid(module_name):
     assert load_config(module_name).steps > 0
+
+
+def test_dice_experiment_differs_from_the_main_run_only_in_dice_weight_and_name():
+    main, dice = load_config("configs.train.b0_main"), load_config("configs.train.b0_dice")
+    assert main.dice_weight == 0.0 and dice.dice_weight == 1.0
+    differing = {k for k, v in vars(main).items() if vars(dice)[k] != v}
+    assert differing == {"run_name", "dice_weight"}

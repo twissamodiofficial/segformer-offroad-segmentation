@@ -75,7 +75,7 @@ def main():
         model, train_dataset, val_dataset, checkpoint_dir,
         total_steps=config.steps, warmup_steps=warmup_steps, batch_size=config.batch_size,
         lr=config.lr, head_lr_mult=config.head_lr_mult, weight_decay=config.weight_decay,
-        eval_every=config.eval_every, log_every=config.log_every, device=device, amp_dtype=amp_dtype,
+        dice_weight=config.dice_weight, eval_every=config.eval_every, log_every=config.log_every, device=device, amp_dtype=amp_dtype,
         num_workers=config.num_workers, num_classes=len(CLASS_NAMES),
         seed=config.seed, log_fn=log_fn,
     )

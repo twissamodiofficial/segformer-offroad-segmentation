@@ -95,3 +95,60 @@ def test_train_step_lowers_the_loss_on_a_fixed_batch():
     images, masks = torch.randn(2, 3, 8, 8), torch.randint(0, 3, (2, 8, 8))
     losses = [train_step(model, optimizer, scheduler, images, masks) for _ in range(30)]
     assert losses[-1] < losses[0]
+
+
+# --- Dice loss -------------------------------------------------------------------------------
+
+from src.train.loss import dice_loss  # noqa: E402
+
+
+def test_dice_loss_is_near_zero_for_a_perfect_prediction_and_one_for_a_fully_wrong_one():
+    masks = torch.ones(1, 8, 8, dtype=torch.long)  # every pixel is class 1
+    right = torch.zeros(1, 3, 8, 8)
+    right[:, 1] = 20.0  # overwhelmingly class 1
+    wrong = torch.zeros(1, 3, 8, 8)
+    wrong[:, 0] = 20.0  # overwhelmingly class 0
+    assert dice_loss(right, masks).item() == pytest.approx(0.0, abs=1e-4)
+    assert dice_loss(wrong, masks).item() == pytest.approx(1.0, abs=1e-4)
+
+
+def test_dice_loss_hand_computed_with_uniform_probabilities():
+    # Two classes, probability 0.5 everywhere, left half class 0, right half class 1 (32 pixels each).
+    # Per class: overlap 0.5 * 32 = 16, predicted mass 0.5 * 64 = 32, true mass 32 -> Dice = 32 / 64 = 0.5.
+    masks = torch.zeros(1, 8, 8, dtype=torch.long)
+    masks[:, :, 4:] = 1
+    assert dice_loss(torch.zeros(1, 2, 8, 8), masks).item() == pytest.approx(0.5)
+
+
+def test_dice_loss_gives_a_rare_class_the_same_weight_as_a_common_one():
+    # 62 pixels of class 0 and 2 of class 1, probability 0.5 everywhere.
+    # class 0: 2 * 31 / (32 + 62) = 62/94. class 1: 2 * 1 / (32 + 2) = 2/34. Plain mean of the two.
+    masks = torch.zeros(1, 8, 8, dtype=torch.long)
+    masks[0, 0, :2] = 1
+    expected = 1 - (62 / 94 + 2 / 34) / 2
+    assert dice_loss(torch.zeros(1, 2, 8, 8), masks).item() == pytest.approx(expected)
+
+
+def test_dice_loss_ignores_unlabelled_pixels_and_absent_classes():
+    # Left half class 0 (32 pixels), right half ignored; class 1 never occurs, so it is not averaged in.
+    # Valid pixels only: overlap 0.5 * 32 = 16, predicted mass 0.5 * 32 = 16, true mass 32 -> Dice = 32/48.
+    masks = torch.zeros(1, 8, 8, dtype=torch.long)
+    masks[:, :, 4:] = 255
+    assert dice_loss(torch.zeros(1, 2, 8, 8), masks).item() == pytest.approx(1 - 32 / 48)
+
+
+def test_dice_weight_zero_is_plain_cross_entropy_and_one_adds_the_dice_term():
+    logits, masks = torch.randn(2, 3, 4, 4), torch.randint(0, 3, (2, 8, 8))
+    plain = segmentation_loss(logits, masks).item()
+    assert segmentation_loss(logits, masks, dice_weight=0.0).item() == plain
+    upsampled = torch.nn.functional.interpolate(logits, size=(8, 8), mode="bilinear", align_corners=False)
+    both = segmentation_loss(logits, masks, dice_weight=1.0).item()
+    assert both == pytest.approx(plain + dice_loss(upsampled, masks).item(), rel=1e-5)
+
+
+def test_all_ignored_batch_gives_zero_loss_and_finite_gradients_with_dice_too():
+    logits = torch.randn(1, 3, 2, 2, requires_grad=True)
+    loss = segmentation_loss(logits, torch.full((1, 8, 8), 255), dice_weight=1.0)
+    loss.backward()
+    assert loss.item() == 0.0
+    assert torch.isfinite(logits.grad).all()
