@@ -5,8 +5,7 @@ import torch.nn.functional as F
 from torch.utils.data import DataLoader, Dataset
 
 from src.eval.metrics import SegmentationMetrics
-
-NUM_CLASSES = 8
+from src.labels import NUM_CLASSES
 
 
 def logits_to_labels(logits: torch.Tensor, size: tuple[int, int]) -> torch.Tensor:

@@ -1,4 +1,4 @@
-"""Segmentation metrics (IoU, Dice, pixel accuracy) built on torchmetrics.
+"""Segmentation metrics (IoU, Dice, pixel accuracy), all derived from one confusion matrix.
 
 Inputs are integer class-id tensors, not scores: do the argmax (after upsampling the model's
 scores to the label size) before calling `update`. Labels run from 0 to num_classes - 1; pixels
@@ -10,54 +10,59 @@ counts, not an average of per-image scores.
 """
 
 import torch
-from torchmetrics.classification import (
-    MulticlassAccuracy,
-    MulticlassConfusionMatrix,
-    MulticlassF1Score,
-    MulticlassJaccardIndex,
-)
+from torchmetrics.classification import MulticlassConfusionMatrix
 
-IGNORE_INDEX = 255
+from src.labels import IGNORE_INDEX
+
+
+def _divide_or_zero(numerator: torch.Tensor, denominator: torch.Tensor) -> torch.Tensor:
+    """numerator / denominator, with 0 where the denominator is 0 (class never true nor predicted)."""
+    return torch.where(denominator > 0, numerator / denominator.clamp(min=1), torch.zeros_like(numerator))
 
 
 class SegmentationMetrics:
     def __init__(self, num_classes: int, ignore_index: int = IGNORE_INDEX):
         self.num_classes = num_classes
-        shared = dict(num_classes=num_classes, ignore_index=ignore_index)
-        # average="none" returns one score per class; we average ourselves so we control
-        # which classes count towards the mean.
-        self._iou = MulticlassJaccardIndex(average="none", **shared)
-        # F1 over pixels is 2TP / (2TP + FP + FN), which is exactly the Dice score.
-        self._dice = MulticlassF1Score(average="none", **shared)
-        # Micro is the usual definition of pixel accuracy (all correct pixels / all pixels). It is
-        # deliberately NOT the best metric: big classes dominate it, so "predict all background"
-        # scores high. We report it only to show that trap; judge models by IoU and Dice.
-        self._accuracy = MulticlassAccuracy(average="micro", **shared)
-        # Rows are the true class, columns the predicted class.
-        self._confusion = MulticlassConfusionMatrix(**shared)
+        # Rows are the true class, columns the predicted class. This one table is all we keep: every
+        # score below is arithmetic on it, so each pixel is only looked at once, in `update`.
+        self._confusion = MulticlassConfusionMatrix(num_classes=num_classes, ignore_index=ignore_index)
 
     def update(self, preds: torch.Tensor, target: torch.Tensor) -> None:
         """preds and target: integer tensors of the same shape, e.g. (batch, height, width)."""
-        for metric in (self._iou, self._dice, self._accuracy, self._confusion):
-            metric.update(preds, target)
+        self._confusion.update(preds, target)
 
     def reset(self) -> None:
-        for metric in (self._iou, self._dice, self._accuracy, self._confusion):
-            metric.reset()
+        self._confusion.reset()
 
     def compute(self) -> dict:
-        iou = self._iou.compute()
-        dice = self._dice.compute()
+        confusion = self._confusion.compute()
         # True pixels per class (ignored pixels excluded). Also useful to report next to rare classes.
-        support = self._confusion.compute().sum(dim=1)
+        support = confusion.sum(dim=1)
+
+        # float64: a full val pass counts billions of pixels, and float32 stops being exact at 16.7 million.
+        counts = confusion.double()
+        true_positive = counts.diag()
+        false_positive = counts.sum(dim=0) - true_positive  # predicted this class, truth was another
+        false_negative = support.double() - true_positive  # truth was this class, predicted another
+
+        iou = _divide_or_zero(true_positive, true_positive + false_positive + false_negative)
+        # Dice over pixels is 2TP / (2TP + FP + FN), the same as the F1 score.
+        dice = _divide_or_zero(2 * true_positive, 2 * true_positive + false_positive + false_negative)
+        # Micro pixel accuracy: all correct pixels / all pixels. Deliberately NOT the best metric: big
+        # classes dominate it, so "predict all background" scores high. We report it only to show
+        # that trap; judge models by IoU and Dice.
+        total_pixels = counts.sum()
+        pixel_accuracy = (true_positive.sum() / total_pixels).item() if total_pixels > 0 else float("nan")
+
         # A class that never occurs in the ground truth has no meaningful score, so it is
-        # left out of the means. If no class occurs at all, the means are NaN.
+        # left out of the means. If no class occurs at all (no labelled pixel), the means and the
+        # pixel accuracy are NaN: "nothing to score", not 0.0 ("everything wrong").
         present = support > 0
         return {
-            "iou": iou,
-            "dice": dice,
+            "iou": iou.float(),
+            "dice": dice.float(),
             "support": support,
-            "pixel_accuracy": self._accuracy.compute().item(),
+            "pixel_accuracy": pixel_accuracy,
             "mean_iou": iou[present].mean().item(),
             "mean_dice": dice[present].mean().item(),
         }

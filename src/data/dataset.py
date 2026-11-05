@@ -13,9 +13,7 @@ from torch.utils.data import DataLoader, Dataset
 from torchvision import tv_tensors
 
 from src.data.augment import build_train_transform
-
-# Saved masks: 0 other, 1..8 categories. Training labels: 0..7, with "other" -> 255 (ignored).
-IGNORE_INDEX = 255
+from src.labels import IGNORE_INDEX, NUM_CLASSES
 
 # Pretrained SegFormer expects ImageNet-normalised input.
 IMAGENET_MEAN = (0.485, 0.456, 0.406)
@@ -26,14 +24,14 @@ _STD = torch.tensor(IMAGENET_STD).view(3, 1, 1)
 
 # Lookup table: index = saved category id, value = training label. Unfilled slots stay 255.
 _REMAP_TABLE = np.full(256, IGNORE_INDEX, dtype=np.uint8)
-_REMAP_TABLE[1:9] = np.arange(8, dtype=np.uint8)
+_REMAP_TABLE[1 : NUM_CLASSES + 1] = np.arange(NUM_CLASSES, dtype=np.uint8)  # ids 1..8 -> labels 0..7
 
 
 def remap_categories(mask: np.ndarray) -> np.ndarray:
-    """Turn saved category ids (0 other, 1..8) into training labels (255 ignore, 0..7)."""
-    # An id above 8 would silently become "ignore", so fail loudly.
-    if mask.max() > 8:
-        raise ValueError(f"mask contains a category id above 8: {mask.max()}")
+    """Turn saved category ids (0 other, 1..NUM_CLASSES) into training labels (255 ignore, 0..NUM_CLASSES-1)."""
+    # An id above NUM_CLASSES would silently become "ignore", so fail loudly.
+    if mask.max() > NUM_CLASSES:
+        raise ValueError(f"mask contains a category id above {NUM_CLASSES}: {mask.max()}")
     return _REMAP_TABLE[mask]  # builds a new array; the input is unchanged
 
 

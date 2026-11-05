@@ -15,17 +15,10 @@ from torch.utils.data import Subset
 
 from src.data.dataset import GooseSegmentationDataset
 from src.eval.evaluate import evaluate
+from src.eval.report import to_plain
+from src.labels import CLASS_NAMES
 from src.models.baselines import ConstantClass, PositionPrior
 from src.models.segformer import SegformerLogits
-
-CLASS_NAMES = ["artificial_structures", "artificial_ground", "natural_ground", "obstacle",
-               "vehicle", "vegetation", "human", "sky"]  # training labels 0..7
-
-
-def to_plain(scores: dict) -> dict:
-    """Tensors -> lists/numbers so the scores can be written as JSON."""
-    return {key: value.tolist() if hasattr(value, "tolist") else value for key, value in scores.items()}
-
 
 def main():
     parser = argparse.ArgumentParser()
@@ -44,7 +37,7 @@ def main():
         settings = "every pixel = vegetation"
     elif args.baseline == "segformer_untrained":
         torch.manual_seed(0)  # the head is random, so fix the seed to make the result repeatable
-        model = SegformerLogits("nvidia/mit-b0", num_classes=len(CLASS_NAMES))
+        model = SegformerLogits("nvidia/mit-b0")
         settings = "nvidia/mit-b0 pretrained encoder, randomly initialised decode head, seed 0"
     else:
         # Fitted on the train split only; masks are read without their images.

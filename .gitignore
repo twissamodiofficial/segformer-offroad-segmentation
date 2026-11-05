@@ -19,3 +19,8 @@ __pycache__/
 .idea/
 .vscode/
 logs/
+
+# Weights & Biases local runs and Slurm logs
+wandb/
+output_*.out
+error_*.err

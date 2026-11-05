@@ -78,6 +78,21 @@ def test_reset_clears_the_counts():
     assert metrics.compute()["mean_iou"] == pytest.approx(1.0)
 
 
+def test_matches_torchmetrics_on_random_masks_with_ignored_pixels_and_an_absent_class():
+    from torchmetrics.classification import MulticlassAccuracy, MulticlassF1Score, MulticlassJaccardIndex
+
+    generator = torch.Generator().manual_seed(0)
+    target = torch.randint(0, 4, (3, 40, 50), generator=generator)  # class 4 never occurs
+    target[torch.rand(target.shape, generator=generator) < 0.1] = IGNORE_INDEX
+    pred = torch.randint(0, 5, target.shape, generator=generator)
+
+    ours = scores(pred, target, num_classes=5)
+    shared = dict(num_classes=5, ignore_index=IGNORE_INDEX)
+    assert ours["iou"].tolist() == pytest.approx(MulticlassJaccardIndex(average="none", **shared)(pred, target).tolist())
+    assert ours["dice"].tolist() == pytest.approx(MulticlassF1Score(average="none", **shared)(pred, target).tolist())
+    assert ours["pixel_accuracy"] == pytest.approx(MulticlassAccuracy(average="micro", **shared)(pred, target).item())
+
+
 def test_all_background_trap():
     # 5 object pixels in 100: predicting "all background" looks great on pixel accuracy
     # and scores zero on the object class.
@@ -87,3 +102,9 @@ def test_all_background_trap():
     assert result["pixel_accuracy"] == pytest.approx(0.95)
     assert result["iou"].tolist() == pytest.approx([0.95, 0.0])
     assert result["mean_iou"] == pytest.approx(0.475)
+
+
+def test_no_labelled_pixels_gives_nan_not_zero():
+    result = scores(PRED, torch.full((4, 4), IGNORE_INDEX))
+    assert torch.isnan(torch.tensor(result["pixel_accuracy"]))
+    assert torch.isnan(torch.tensor(result["mean_iou"]))
