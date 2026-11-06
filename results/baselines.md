@@ -74,3 +74,27 @@ Same setup, split and checkpoint selection as the B0 runs above, with the larger
 | sky | 0.9746 | 0.9773 |
 
 Reading: B2 scores 0.046 higher mean IoU than B0 with the same loss, steps and seed, and every class improves, the rare ones most (human +0.113, obstacle +0.071). The gap is about five times the largest seed-to-seed difference measured for B0 (0.0084), but B2 has only one seed. Mean IoU was still rising at the last evaluations (0.7598 at step 12000, 0.7683 at 13000, 0.7692 at 14000) while the learning rate decayed to zero, so whether more steps would help is not yet known. Training took about 1h46m.
+
+
+# SegFormer-B2: loss and training length (validation split)
+
+Three B2 runs, same setup, split and best-checkpoint selection as the sections above, seed 0. They differ in one thing each from `b2_dice`: `b2_ce` uses plain cross-entropy (`dice_weight` 0), `b2_dice_long` trains 28,000 steps with evaluation every 2,000 (and so a 280-step warmup). The test split was not used. Raw numbers are in `train_<run>_val.json`.
+
+| Run | Loss | Steps | Best step | Mean IoU | Mean Dice | Pixel accuracy | Wall time (from logs) |
+|---|---|---|---|---|---|---|---|
+| b2_ce | cross-entropy | 14000 | 13000 | 0.7609 | 0.8553 | 0.9270 | about 1h31 |
+| b2_dice | cross-entropy + Dice | 14000 | 14000 | 0.7692 | 0.8620 | 0.9238 | about 1h46 |
+| b2_dice_long | cross-entropy + Dice | 28000 | 22000 | 0.7755 | 0.8660 | 0.9287 | about 2h19 |
+
+| Class | b2_ce | b2_dice | b2_dice_long |
+|---|---|---|---|
+| artificial_structures | 0.6858 | 0.6950 | 0.6955 |
+| artificial_ground | 0.9066 | 0.9041 | 0.9074 |
+| natural_ground | 0.7775 | 0.7628 | 0.7836 |
+| obstacle | 0.5285 | 0.5461 | 0.5369 |
+| vehicle | 0.7867 | 0.8114 | 0.8145 |
+| vegetation | 0.8781 | 0.8724 | 0.8803 |
+| human | 0.5472 | 0.5849 | 0.6087 |
+| sky | 0.9771 | 0.9773 | 0.9768 |
+
+Reading: with the larger encoder, adding the Dice term raises mean IoU by 0.0083 (human +0.038, vehicle +0.025, obstacle +0.018, natural_ground -0.015) and lowers pixel accuracy by 0.0032, the same pattern as for B0 (+0.007 over two seeds). Doubling the training to 28,000 steps adds 0.0063 mean IoU over `b2_dice`; validation mean IoU is flat at 0.770 to 0.775 from step 16,000 on. These B2 comparisons are single runs, and the seed-to-seed spread measured on B0 was 0.0019 (Dice) and 0.0084 (cross-entropy) mean IoU, so the step-count difference is within that range and the loss difference is at its upper end.
