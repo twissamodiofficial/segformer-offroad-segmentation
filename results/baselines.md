@@ -51,3 +51,26 @@ Same validation split as above (1,119 frames, 3 scenes, full-size masks). Model:
 | sky | 0.9751 | 0.9751 | 0.9746 | 0.9748 |
 
 Reading: with two seeds per setting, the Dice loss (weight 1.0) scores 0.007 higher mean IoU, and both Dice runs are above both cross-entropy runs. Seed alone moved cross-entropy by 0.0084 mean IoU and Dice by 0.0019. The gain is on the rare classes (human, obstacle, artificial_structures) in all four seed pairs; natural_ground, artificial_ground and vegetation score slightly lower with Dice. Pixel accuracy is unchanged. Two seeds are too few for a significance test.
+
+
+# Fine-tuned SegFormer-B2 (validation split)
+
+Same setup, split and checkpoint selection as the B0 runs above, with the larger `nvidia/mit-b2` encoder (27.4M parameters vs 3.7M for B0) and the cross-entropy + Dice loss. Single run, seed 0, run on 2026-11-06. The test split was not used. Raw numbers are in `train_b2_dice_val.json`.
+
+| Run | Encoder | Loss | Seed | Best step | Mean IoU | Mean Dice | Pixel accuracy |
+|---|---|---|---|---|---|---|---|
+| b0_dice (for comparison) | B0 | cross-entropy + Dice | 0 | 14000 | 0.7232 | 0.8275 | 0.9115 |
+| b2_dice | B2 | cross-entropy + Dice | 0 | 14000 | 0.7692 | 0.8620 | 0.9238 |
+
+| Class | b0_dice | b2_dice |
+|---|---|---|
+| artificial_structures | 0.6523 | 0.6950 |
+| artificial_ground | 0.8724 | 0.9041 |
+| natural_ground | 0.7280 | 0.7628 |
+| obstacle | 0.4754 | 0.5461 |
+| vehicle | 0.7541 | 0.8114 |
+| vegetation | 0.8565 | 0.8724 |
+| human | 0.4723 | 0.5849 |
+| sky | 0.9746 | 0.9773 |
+
+Reading: B2 scores 0.046 higher mean IoU than B0 with the same loss, steps and seed, and every class improves, the rare ones most (human +0.113, obstacle +0.071). The gap is about five times the largest seed-to-seed difference measured for B0 (0.0084), but B2 has only one seed. Mean IoU was still rising at the last evaluations (0.7598 at step 12000, 0.7683 at 13000, 0.7692 at 14000) while the learning rate decayed to zero, so whether more steps would help is not yet known. Training took about 1h46m.
