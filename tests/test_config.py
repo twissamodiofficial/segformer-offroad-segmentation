@@ -68,7 +68,8 @@ def test_load_config_rejects_a_module_without_config(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("module_name", ["configs.train.smoke", "configs.train.timing_b0", "configs.train.b0_main",
-                                         "configs.train.b0_dice"])
+                                         "configs.train.b0_dice", "configs.train.b0_main_s1",
+                                         "configs.train.b0_dice_s1"])
 def test_shipped_configs_are_valid(module_name):
     assert load_config(module_name).steps > 0
 
@@ -78,3 +79,10 @@ def test_dice_experiment_differs_from_the_main_run_only_in_dice_weight_and_name(
     assert main.dice_weight == 0.0 and dice.dice_weight == 1.0
     differing = {k for k, v in vars(main).items() if vars(dice)[k] != v}
     assert differing == {"run_name", "dice_weight"}
+
+
+def test_seed_repeats_differ_from_their_originals_only_in_name_and_seed():
+    for original, repeat in (("b0_main", "b0_main_s1"), ("b0_dice", "b0_dice_s1")):
+        a, b = load_config(f"configs.train.{original}"), load_config(f"configs.train.{repeat}")
+        differing = {k for k, v in vars(a).items() if vars(b)[k] != v}
+        assert differing == {"run_name", "seed"} and b.seed == 1

@@ -22,3 +22,32 @@ Scored on the validation split (1,119 frames, 3 scenes) at full 2048x1000 mask s
 | sky | 0.0000 | 0.1620 | 0.0070 |
 
 Reading: the position prior shows that scene layout alone is worth about 0.14 mean IoU, so a trained model must clearly beat that. The random-head SegFormer scores below all-vegetation, as expected for an untrained head. Raw numbers, including per-scene scores, are in `baseline_*_val.json` in this folder.
+
+
+# Fine-tuned SegFormer-B0 (validation split)
+
+Same validation split as above (1,119 frames, 3 scenes, full-size masks). Model: `nvidia/mit-b0` encoder with a new 8-class decode head, fine-tuned on the train split for 14,000 steps (batch 8, AdamW, lr 6e-5 with the head at 10x, 1% linear warmup then linear decay, bf16, augmentation on). The best checkpoint by validation mean IoU is scored (evaluated every 1,000 steps). The test split was not used. Runs on 2026-11-05 (seed 0) and 2026-11-06 (seed 1); raw numbers, including per-scene scores, are in `train_<run>_val.json`.
+
+| Run | Loss | Seed | Best step | Mean IoU | Mean Dice | Pixel accuracy |
+|---|---|---|---|---|---|---|
+| b0_main | cross-entropy | 0 | 14000 | 0.7195 | 0.8237 | 0.9134 |
+| b0_main_s1 | cross-entropy | 1 | 13000 | 0.7111 | 0.8164 | 0.9132 |
+| b0_dice | cross-entropy + Dice | 0 | 14000 | 0.7232 | 0.8275 | 0.9115 |
+| b0_dice_s1 | cross-entropy + Dice | 1 | 13000 | 0.7213 | 0.8260 | 0.9108 |
+| **mean of 2 seeds** | cross-entropy | | | 0.7153 | 0.8201 | 0.9133 |
+| **mean of 2 seeds** | cross-entropy + Dice | | | 0.7223 | 0.8268 | 0.9112 |
+
+## IoU per class
+
+| Class | b0_main | b0_main_s1 | b0_dice | b0_dice_s1 |
+|---|---|---|---|---|
+| artificial_structures | 0.6425 | 0.6284 | 0.6523 | 0.6521 |
+| artificial_ground | 0.8777 | 0.8816 | 0.8724 | 0.8739 |
+| natural_ground | 0.7357 | 0.7346 | 0.7280 | 0.7258 |
+| obstacle | 0.4603 | 0.4554 | 0.4754 | 0.4765 |
+| vehicle | 0.7509 | 0.7365 | 0.7541 | 0.7471 |
+| vegetation | 0.8594 | 0.8598 | 0.8565 | 0.8554 |
+| human | 0.4544 | 0.4177 | 0.4723 | 0.4648 |
+| sky | 0.9751 | 0.9751 | 0.9746 | 0.9748 |
+
+Reading: with two seeds per setting, the Dice loss (weight 1.0) scores 0.007 higher mean IoU, and both Dice runs are above both cross-entropy runs. Seed alone moved cross-entropy by 0.0084 mean IoU and Dice by 0.0019. The gain is on the rare classes (human, obstacle, artificial_structures) in all four seed pairs; natural_ground, artificial_ground and vegetation score slightly lower with Dice. Pixel accuracy is unchanged. Two seeds are too few for a significance test.
