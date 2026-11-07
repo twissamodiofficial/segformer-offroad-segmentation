@@ -98,3 +98,32 @@ Three B2 runs, same setup, split and best-checkpoint selection as the sections a
 | sky | 0.9771 | 0.9773 | 0.9768 |
 
 Reading: with the larger encoder, adding the Dice term raises mean IoU by 0.0083 (human +0.038, vehicle +0.025, obstacle +0.018, natural_ground -0.015) and lowers pixel accuracy by 0.0032, the same pattern as for B0 (+0.007 over two seeds). Doubling the training to 28,000 steps adds 0.0063 mean IoU over `b2_dice`; validation mean IoU is flat at 0.770 to 0.775 from step 16,000 on. These B2 comparisons are single runs, and the seed-to-seed spread measured on B0 was 0.0019 (Dice) and 0.0084 (cross-entropy) mean IoU, so the step-count difference is within that range and the loss difference is at its upper end.
+
+
+# Final test-split evaluation: b2_dice
+
+The chosen model, SegFormer-B2 fine-tuned with cross-entropy + Dice for 14,000 steps (seed 0), was selected using validation scores only and scored on the test split once, on 2026-11-06 (best checkpoint = step 14,000, `scripts/eval_test.py`). The test split has 2,217 frames from 3 scenes. Raw numbers, including per-scene scores, are in `test_b2_dice.json`. No setting was changed after this result.
+
+| Split | Mean IoU | Mean Dice | Pixel accuracy |
+|---|---|---|---|
+| validation (same checkpoint) | 0.7692 | 0.8620 | 0.9238 |
+| **test** | **0.7567** | **0.8525** | **0.9120** |
+
+| Class | Val IoU | Test IoU | Change | Test pixels |
+|---|---|---|---|---|
+| artificial_structures | 0.6950 | 0.6839 | -0.0111 | 146,856,310 |
+| artificial_ground | 0.9041 | 0.8980 | -0.0061 | 762,213,566 |
+| natural_ground | 0.7628 | 0.7654 | +0.0026 | 1,085,977,629 |
+| obstacle | 0.5461 | 0.4661 | -0.0799 | 119,566,410 |
+| vehicle | 0.8114 | 0.8043 | -0.0071 | 22,174,051 |
+| vegetation | 0.8724 | 0.8744 | +0.0020 | 1,909,639,093 |
+| human | 0.5849 | 0.6146 | +0.0297 | 577,690 |
+| sky | 0.9773 | 0.9467 | -0.0306 | 434,428,279 |
+
+| Test scene | Mean IoU | Pixel accuracy |
+|---|---|---|
+| 2022-11-11_aying | 0.7350 | 0.9203 |
+| 2022-12-07_aying_hills | 0.7474 | 0.9169 |
+| 2023-01-20_aying_mangfall_2 | 0.7554 | 0.9042 |
+
+Reading: mean IoU is 0.0126 lower on test than on validation, as expected for a model and checkpoint selected on validation. The largest per-class drops are obstacle (-0.080) and sky (-0.031); human is +0.030 but has only 577,690 test pixels in total, so its IoU is not reliable. The three test scenes score between 0.735 and 0.755 mean IoU. The test scenes are dated November 2022 to January 2023 and the validation scenes August to October 2022; whether that seasonal difference explains the sky and obstacle drops has not been checked. Single seed.
