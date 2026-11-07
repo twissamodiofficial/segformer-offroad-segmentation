@@ -5,7 +5,7 @@ import torch
 
 from src.eval.metrics import IGNORE_INDEX, SegmentationMetrics
 
-# The 4x4 example from the lesson. For class 1: TP=4, FP=1, FN=1. For class 0: TP=10, FP=1, FN=1.
+# 4x4 example worked out by hand. Class 1: TP=4, FP=1, FN=1. Class 0: TP=10, FP=1, FN=1.
 TRUTH = torch.tensor([[1, 1, 0, 0],
                       [1, 1, 0, 0],
                       [1, 0, 0, 0],
@@ -113,7 +113,7 @@ def test_no_labelled_pixels_gives_nan_not_zero():
 def test_confusion_matrix_rows_are_true_classes_and_columns_are_predictions():
     metrics = SegmentationMetrics(2)
     metrics.update(PRED, TRUTH)
-    # class 0: 10 right, 1 pixel called class 1; class 1: 4 right, 1 pixel called class 0 (the lesson's example)
+    # class 0: 10 right, 1 called class 1; class 1: 4 right, 1 called class 0
     assert metrics.confusion_matrix().tolist() == [[10, 1], [1, 4]]
 
 

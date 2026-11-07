@@ -1,7 +1,44 @@
 # cv-segmentation
 
 Fine-tuning a pretrained SegFormer for semantic segmentation of off-road and rural driving scenes
-(GOOSE 2D dataset), while implementing IoU and Dice evaluation from scratch. No results yet.
+(GOOSE 2D dataset), with IoU and Dice implemented from a confusion matrix and checked against torchmetrics.
+
+## Results
+
+Our own 8-class merge of the GOOSE labels and our own split by scene (see below), so the numbers are not
+comparable with the GOOSE benchmark. Mean IoU; validation is 1,119 frames from 3 scenes, test is 2,217
+frames from 3 other scenes.
+
+| Model | Validation | Test |
+|---|---|---|
+| Every pixel = vegetation | 0.057 | |
+| Most common class at each pixel position | 0.138 | |
+| SegFormer-B0, untrained decode head | 0.041 | |
+| SegFormer-B0 fine-tuned, cross-entropy (mean of 2 seeds) | 0.715 | |
+| SegFormer-B0 fine-tuned, cross-entropy + Dice (mean of 2 seeds) | 0.722 | |
+| SegFormer-B2 fine-tuned, cross-entropy | 0.761 | |
+| **SegFormer-B2 fine-tuned, cross-entropy + Dice** | **0.769** | **0.757** |
+
+Only the last model was scored on test, once, after it was chosen on validation. The B2 rows are single
+runs. Details, per-class scores and the seed spread are in `results/baselines.md`; where the model fails is in
+`results/error_analysis.md` (weakest classes: obstacle and human, and the natural ground / vegetation boundary).
+
+## Running it
+
+```
+pip install -r requirements.txt
+python -m scripts.train --config configs.train.smoke           # small CPU run to check the pipeline
+CONFIG=configs.train.b2_dice sbatch scripts/train.sh            # full run on the Slurm cluster
+python -m scripts.eval_baseline constant --split val            # baselines
+python -m scripts.visualize --checkpoint checkpoints/b2_dice/best.pt --model b2 --n 8
+python -m scripts.confusion_matrix --checkpoint checkpoints/b2_dice/best.pt --model b2
+python -m scripts.eval_test --run b2_dice --final               # test split, once
+```
+
+Each experiment is a Python file in `configs/train/`. `src/` holds the dataset, metrics, losses and training
+loop, `scripts/` the entry points, `tests/` the unit tests (`python -m pytest`), and `results/` every recorded
+score. `PLAN.md` is the original plan (written for a different dataset) and `working-note.md` records the
+decisions made since.
 
 ## Data setup
 

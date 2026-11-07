@@ -1,8 +1,7 @@
-"""Training augmentation (train split only). Val and test are never augmented.
+"""Training augmentation (train split only).
 
-Transforms take (image, mask) together. Scale, crop and flip hit both with the same random
-numbers; colour jitter changes only the image. The tv_tensors.Image / tv_tensors.Mask wrappers
-tell torchvision which is which.
+Image and mask are transformed together: scale, crop and flip use the same random draw for both,
+colour jitter only changes the image (the tv_tensors wrappers tell torchvision which is which).
 """
 
 from torchvision import tv_tensors

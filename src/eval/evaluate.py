@@ -9,19 +9,18 @@ from src.labels import NUM_CLASSES
 
 
 def logits_to_labels(logits: torch.Tensor, size: tuple[int, int]) -> torch.Tensor:
-    """Upsample logits (batch, classes, h, w) to size=(height, width), then pick the best class.
+    """Upsample logits (batch, classes, h, w) to size=(height, width), then take the argmax.
 
-    Returns int64 labels (batch, height, width). Scores are upsampled before the argmax, so
-    class boundaries come out smoother than if we had enlarged the labels.
+    Returns int64 labels (batch, height, width). Upsampling the scores before the argmax gives
+    smoother boundaries than enlarging the labels.
     """
     if logits.ndim != 4:
         raise ValueError(f"expected logits of shape (batch, classes, h, w), got {tuple(logits.shape)}")
-    # `size` is (height, width). align_corners=False is the usual choice for segmentation.
     upsampled = F.interpolate(logits, size=size, mode="bilinear", align_corners=False)
     return upsampled.argmax(dim=1)
 
 
-@torch.no_grad()  # scoring only: no gradients, so less memory and faster
+@torch.no_grad()
 def evaluate(
     model: torch.nn.Module,
     dataset: Dataset,
@@ -35,7 +34,7 @@ def evaluate(
     The model maps images (batch, 3, h, w) to logits (batch, num_classes, h', w'). Returns
     {"overall": scores, "per_scene": {scene: scores}}, each from SegmentationMetrics.compute().
     """
-    model.eval()  # switches off dropout and similar training-only behaviour
+    model.eval()
     loader = DataLoader(dataset, batch_size=batch_size, shuffle=False, num_workers=num_workers)
 
     overall = SegmentationMetrics(num_classes)
@@ -43,7 +42,7 @@ def evaluate(
 
     for images, full_masks, scenes in loader:
         logits = model(images.to(device))
-        # Upsample to the full-mask size so we are scored against the original labels.
+        # Scored against the full-size masks, so upsample to their size.
         preds = logits_to_labels(logits, size=tuple(full_masks.shape[-2:])).cpu()
 
         overall.update(preds, full_masks)

@@ -75,8 +75,8 @@ def main():
 
     dataset = GooseSegmentationDataset("val", return_full_mask=True)
     if args.worst:
-        # The tables come from scripts.confusion_matrix, which scores the validation frames in this same
-        # order, so a frame's position in the tables is its index in the dataset.
+        # The tables come from scripts.confusion_matrix, which scores frames in dataset order, so a
+        # table's position is its dataset index.
         tables_path = Path(args.tables) if args.tables else Path("results") / f"confusion_{run}_val.npz"
         frame_tables = np.load(tables_path)["frame_confusion"]
         if len(frame_tables) > len(dataset):
@@ -103,9 +103,8 @@ def main():
         image, full_mask, scene = dataset[int(index)]
         with torch.no_grad():
             logits = model(image[None])
-        # For display everything is at the photo's (half) size, so the full-size mask is shrunk with
-        # nearest-neighbour (never bilinear: it would invent labels like 3.5). The official scores
-        # in results/ use the full-size mask; this is only for looking.
+        # Everything is shown at the photo's (half) size; the full-size mask is shrunk with nearest
+        # neighbour so no new labels appear. The scores in results/ use the full-size mask.
         height_width = tuple(image.shape[-2:])
         prediction = logits_to_labels(logits, size=height_width)[0]
         truth = F.interpolate(full_mask[None, None].float(), size=height_width, mode="nearest")[0, 0].long()
@@ -113,9 +112,8 @@ def main():
         metrics = SegmentationMetrics(NUM_CLASSES)
         metrics.update(prediction[None], truth[None])
         scores = metrics.compute()
-        # Per-frame numbers, not a per-frame mean IoU: that mean gives a 20-pixel class the same weight as
-        # a 250,000-pixel one, so a frame that looks perfect can score 0.4. Instead list each class's IoU
-        # next to its share of the frame, so a 0.00 on a tiny class is visibly a tiny class.
+        # Per-class IoU next to each class's share of the frame, not a per-frame mean IoU, which tiny
+        # classes make misleading.
         labelled_pixels = int(scores["support"].sum())
         lines = [f"{scene}", f"#{index}", f"pixel accuracy {scores['pixel_accuracy']:.1%}", ""]
         for name, iou, pixels in zip(CLASS_NAMES, scores["iou"].tolist(), scores["support"].tolist()):

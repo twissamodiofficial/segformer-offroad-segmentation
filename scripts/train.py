@@ -31,9 +31,8 @@ def make_log_fn(config):
 
         run = wandb.init(project="goose-segformer", name=config.run_name, config=dataclasses.asdict(config),
                          mode=config.wandb, resume="allow", id=config.run_name)
-        # Plot against our own "step" value rather than wandb's internal counter. A resumed job logs
-        # steps it already logged before the interruption; with wandb's counter those points would be
-        # dropped as "going backwards", with our x-axis they are kept.
+        # Plot against our own step, not wandb's counter: a resumed job logs steps again, which
+        # wandb would drop as going backwards.
         run.define_metric("step")
         run.define_metric("*", step_metric="step")
 
@@ -61,7 +60,7 @@ def main():
 
     train_dataset = GooseSegmentationDataset("train", augment=config.augment)
     val_dataset = GooseSegmentationDataset("val", return_full_mask=True)
-    # `is not None`, not truthiness: 0 is a real (if useless) value and must not silently mean "no limit".
+    # `is not None` so that a limit of 0 is not treated as "no limit".
     if config.train_limit is not None:
         train_dataset = Subset(train_dataset, range(config.train_limit))
     if config.val_limit is not None:
@@ -75,14 +74,13 @@ def main():
         model, train_dataset, val_dataset, checkpoint_dir,
         total_steps=config.steps, warmup_steps=warmup_steps, batch_size=config.batch_size,
         lr=config.lr, head_lr_mult=config.head_lr_mult, weight_decay=config.weight_decay,
-        dice_weight=config.dice_weight, eval_every=config.eval_every, log_every=config.log_every, device=device, amp_dtype=amp_dtype,
-        num_workers=config.num_workers, num_classes=len(CLASS_NAMES),
+        dice_weight=config.dice_weight, eval_every=config.eval_every, log_every=config.log_every,
+        device=device, amp_dtype=amp_dtype, num_workers=config.num_workers, num_classes=len(CLASS_NAMES),
         seed=config.seed, log_fn=log_fn,
     )
     print("train() returned", outcome, flush=True)
 
-    # Scores of the best checkpoint on val (never test), recorded in results/. best.pt already holds
-    # them from the eval that picked it, so the val set is not scored a second time.
+    # best.pt holds the validation scores of the best checkpoint, so the val set is not scored again.
     best = torch.load(checkpoint_dir / "best.pt", map_location="cpu")
     model.load_state_dict(best["model"])  # needed for the Hugging Face copy at the end
     result = best["scores"]
@@ -100,7 +98,7 @@ def main():
     out = Path("results") / f"train_{config.run_name}_val.json"
     out.write_text(json.dumps(record, indent=2))
     print("saved", out, flush=True)
-    # A Hugging Face copy of the best model (weights + config with our class names) for reuse.
+    # Hugging Face-format copy of the best model.
     model.model.save_pretrained(checkpoint_dir / "best_hf")
 
     if run is not None:

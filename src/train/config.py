@@ -7,8 +7,7 @@ MODEL_CHECKPOINTS = {"b0": "nvidia/mit-b0", "b2": "nvidia/mit-b2"}
 
 
 def _check_whole_number(name: str, value, minimum: int) -> None:
-    # bool is a subclass of int in Python, so `True` would otherwise pass as 1. 1e3 is a float in
-    # Python (1000.0), so it is rejected too: a step count must be a whole number.
+    # bool is an int subclass and 1e3 is a float; neither is a valid count.
     if isinstance(value, bool) or not isinstance(value, int):
         raise ValueError(f"'{name}={value!r}' is not a whole number (write 1000, not 1e3)")
     if value < minimum:
@@ -45,14 +44,12 @@ class TrainConfig:
     checkpoint_root: str = "checkpoints"
 
     def __post_init__(self):
-        # Runs on every construction, so a bad value fails when the config file is imported, before
-        # any data or model is loaded. (A misspelled setting name fails earlier still: a dataclass
-        # raises TypeError for an unknown keyword.)
+        # Validate at construction so a bad config fails on import, before any data or model loads.
         for name, minimum in (("steps", 1), ("batch_size", 1), ("eval_every", 1), ("log_every", 1),
                               ("num_workers", 0), ("seed", 0)):
             _check_whole_number(name, getattr(self, name), minimum)
         for name, minimum in (("warmup_steps", 0), ("train_limit", 1), ("val_limit", 1)):
-            if getattr(self, name) is not None:  # these three may be left unset
+            if getattr(self, name) is not None:
                 _check_whole_number(name, getattr(self, name), minimum)
         _check_number("lr", self.lr, allow_zero=False)
         _check_number("head_lr_mult", self.head_lr_mult, allow_zero=False)

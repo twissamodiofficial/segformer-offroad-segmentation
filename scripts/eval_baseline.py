@@ -20,6 +20,7 @@ from src.labels import CLASS_NAMES
 from src.models.baselines import ConstantClass, PositionPrior
 from src.models.segformer import SegformerLogits
 
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("baseline", choices=["constant", "position_prior", "segformer_untrained"])

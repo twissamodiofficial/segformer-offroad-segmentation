@@ -7,10 +7,9 @@ from src.labels import IGNORE_INDEX
 
 
 def row_normalised(confusion: np.ndarray) -> np.ndarray:
-    """Each row divided by its sum, so row i says where the true-class-i pixels went (rows sum to 1).
+    """Each row divided by its sum: row i is where the pixels of true class i went. The diagonal is recall.
 
-    The diagonal entry is then the share of the class that was found (its recall). A class with no
-    true pixels would be 0/0, so its row is left at zeros instead of becoming NaN.
+    A class with no true pixels keeps a row of zeros instead of becoming NaN.
     """
     confusion = np.asarray(confusion, dtype=np.float64)
     totals = confusion.sum(axis=1, keepdims=True)
@@ -39,11 +38,10 @@ def top_confusions(confusion: np.ndarray, names, k: int = 8, by: str = "share") 
 
 def frame_confusion(prediction: torch.Tensor, target: torch.Tensor, num_classes: int,
                     ignore_index: int = IGNORE_INDEX) -> np.ndarray:
-    """One frame's confusion matrix (num_classes x num_classes), row = true class, column = predicted.
+    """One frame's confusion matrix, row = true class, column = predicted class.
 
-    Every labelled pixel maps to the cell number true * num_classes + predicted (a pixel that is truly
-    class 3 and predicted 5 goes to cell 3 * 8 + 5 = 29); counting how often each cell number occurs
-    and reshaping to a square gives the table. Pixels whose truth is ignore_index are left out.
+    Each labelled pixel is mapped to the cell number true * num_classes + predicted; counting the cell
+    numbers and reshaping gives the table. Pixels whose truth is ignore_index are left out.
     """
     labelled = target != ignore_index
     cell = target[labelled] * num_classes + prediction[labelled]
@@ -55,10 +53,9 @@ def rank_frames(frame_confusions: np.ndarray, by: str = "error_rate", class_inde
     """Frames from worst to best, as (position of the frame, score). Higher score = worse.
 
     by="error_rate": share of the frame's labelled pixels that are wrong.
-    by="missed_class": number of pixels of class `class_index` that were predicted as another class,
-        among frames that contain that class at all.
-    A per-frame mean IoU is deliberately not offered: one tiny class can swing it for a frame that
-    otherwise looks fine.
+    by="missed_class": pixels of class `class_index` predicted as another class, among frames that
+        contain the class.
+    There is no per-frame mean IoU option: tiny classes make it too noisy.
     """
     tables = np.asarray(frame_confusions)
     if by == "error_rate":

@@ -11,10 +11,9 @@
 #SBATCH --mem=30G
 #SBATCH --time=01:00:00
 
-# Confusion matrices of a trained run on the VALIDATION split (from the repo root on the cluster):
+# Confusion matrices on the validation split (from the repo root on the cluster):
 #   RUN=b2_dice MODEL=b2 sbatch scripts/confusion_matrix.sh
-# RUN is the checkpoint folder name in checkpoints/, MODEL the encoder size it was trained as (b0 or b2).
-# Writes results/confusion_<RUN>_val.json, .npz and two .png heatmaps. Takes a few minutes on a GPU.
+# RUN is the folder in checkpoints/, MODEL the encoder size (b0 or b2). Writes results/confusion_<RUN>_val.*
 
 : "${RUN:?set RUN and MODEL, e.g. RUN=b2_dice MODEL=b2 sbatch scripts/confusion_matrix.sh}"
 : "${MODEL:?set RUN and MODEL, e.g. RUN=b2_dice MODEL=b2 sbatch scripts/confusion_matrix.sh}"

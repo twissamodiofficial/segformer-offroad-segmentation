@@ -9,9 +9,8 @@ from src.labels import CLASS_NAMES
 class SegformerLogits(torch.nn.Module):
     def __init__(self, checkpoint: str = "nvidia/mit-b0"):
         super().__init__()
-        # `checkpoint` holds only the pretrained encoder (ImageNet). The decode head is created
-        # fresh with one output per class, so it starts random and has to be trained. The names
-        # replace the checkpoint's 1000 ImageNet names in the saved config.
+        # The checkpoint provides the pretrained encoder only; the decode head is new, with one
+        # output per class. The class names replace the ImageNet labels in the saved config.
         self.model = SegformerForSemanticSegmentation.from_pretrained(
             checkpoint,
             num_labels=len(CLASS_NAMES),
@@ -20,5 +19,5 @@ class SegformerLogits(torch.nn.Module):
         )
 
     def forward(self, images: torch.Tensor) -> torch.Tensor:
-        # The HF model returns an object; .logits is (batch, num_classes, height/4, width/4).
+        # .logits: (batch, num_classes, height / 4, width / 4)
         return self.model(pixel_values=images).logits

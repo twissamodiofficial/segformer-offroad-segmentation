@@ -1,14 +1,10 @@
-"""Score a finished run's best checkpoint on the TEST split. Do this once, at the very end.
+"""Score a finished run's best checkpoint on the test split. Run once, at the end.
 
   python -m scripts.eval_test --run b2_dice --final
 
-The test split exists to estimate how the chosen model does on data it never influenced. Every look
-at it that leads to a change (a different model, step, or setting) turns it into one more tuning
-set. So this script:
-  - needs --final, to make running it a deliberate act;
-  - refuses to overwrite an existing results/test_<run>.json, so a second run cannot quietly
-    replace the first result.
-Pick the run using validation scores only, before running this. Whatever it prints is reported as is.
+Choose the run from validation scores first: anything changed after looking at test would turn it
+into a tuning set. The script requires --final and will not overwrite an existing
+results/test_<run>.json.
 """
 
 import argparse
@@ -40,7 +36,7 @@ def main(argv=None):
     if not args.final:
         raise SystemExit("Refusing to run: this scores the TEST split. Pass --final if this is the one final evaluation.")
 
-    # Cheap checks first, so a refusal costs nothing: the config is only a small Python file.
+    # Refuse before loading anything heavy.
     config = load_config(f"configs.train.{args.run}")
     out = Path(args.out_dir) / f"test_{config.run_name}.json"
     if out.exists():
@@ -48,7 +44,7 @@ def main(argv=None):
 
     checkpoint_path = Path(config.checkpoint_root) / config.run_name / "best.pt"
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    best = torch.load(checkpoint_path, map_location="cpu")  # the checkpoint chosen by validation mIoU
+    best = torch.load(checkpoint_path, map_location="cpu")
     model = SegformerLogits(MODEL_CHECKPOINTS[config.model])
     model.load_state_dict(best["model"])
     model.to(device)
@@ -58,14 +54,14 @@ def main(argv=None):
         raise SystemExit("The manifest has no test frames.")
     print(f"device {device}; {config.run_name} best checkpoint from step {best['step']}; {len(dataset)} test frames", flush=True)
 
-    # Same function and settings that scored validation, so the two splits are directly comparable.
+    # Same scoring function as for validation.
     result = evaluate(model, dataset, device, num_workers=config.num_workers, num_classes=NUM_CLASSES)
 
     record = {
         "model": f"SegFormer-{config.model.upper()} fine-tuned ({MODEL_CHECKPOINTS[config.model]})",
         "settings": dataclasses.asdict(config),
         "best_step": best["step"],
-        "val_mean_iou_of_this_checkpoint": best["best_miou"],  # for comparison with the test number
+        "val_mean_iou_of_this_checkpoint": best["best_miou"],
         "split": "test",
         "frames": len(dataset),
         "date": datetime.date.today().isoformat(),
@@ -73,7 +69,7 @@ def main(argv=None):
         "overall": to_plain(result["overall"]),
         "per_scene": {scene: to_plain(scores) for scene, scores in result["per_scene"].items()},
     }
-    # Mode "x" fails if the file appeared in the meantime, a second guard against overwriting.
+    # Mode "x" fails if the file already exists.
     with open(out, "x") as handle:
         json.dump(record, handle, indent=2)
 

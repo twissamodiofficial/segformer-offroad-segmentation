@@ -13,10 +13,8 @@
 
 # Final test-split evaluation of one finished run (from the repo root on the cluster):
 #   RUN=b2_dice sbatch scripts/eval_test.sh
-# RUN is the config name in configs/train/. It scores checkpoints/<run_name>/best.pt on the TEST split
-# and writes results/test_<run_name>.json. Takes about 8 minutes on a GPU.
-# This is meant to run ONCE. scripts/eval_test.py refuses to overwrite an existing result file, so a
-# second submission fails without changing the first result. Choose the run using validation scores only.
+# RUN is a config name in configs/train/. Writes results/test_<run_name>.json and refuses to overwrite
+# an existing one, so each model is scored on test once. Takes about 8 minutes on a GPU.
 
 : "${RUN:?set RUN, e.g. RUN=b2_dice sbatch scripts/eval_test.sh}"
 

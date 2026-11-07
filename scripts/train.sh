@@ -13,9 +13,8 @@
 
 # Usage (from the repo root on the cluster):
 #   CONFIG=configs.train.timing_b0 sbatch scripts/train.sh
-# All training settings live in the Python file named by CONFIG. If Slurm kills the job at the time limit, submit the
-# same command again: it resumes from the last saved last.pt (written after each val pass).
-# Only one job should run at a time (a single GPU).
+# CONFIG is a module in configs/train/. If the job hits the time limit, submit the same command again:
+# training resumes from last.pt. Run one job at a time (one GPU).
 
 : "${CONFIG:?set CONFIG, e.g. CONFIG=configs.train.timing_b0 sbatch scripts/train.sh}"
 

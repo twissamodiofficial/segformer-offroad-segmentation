@@ -1,18 +1,16 @@
-"""Turn label masks into pictures: coloured overlays on the photo and an error map.
+"""Coloured overlays and error maps for label masks.
 
-All functions take and return NumPy arrays: images are uint8 (height, width, 3), label masks are
-integers (height, width) with classes 0..NUM_CLASSES-1 and IGNORE_INDEX for "not labelled".
+Images are uint8 (height, width, 3) arrays; masks are integer (height, width) arrays with classes
+0..NUM_CLASSES-1 and IGNORE_INDEX for unlabelled pixels.
 """
 
 import numpy as np
 
 from src.labels import CLASS_NAMES, IGNORE_INDEX, NUM_CLASSES
 
-# One colour per class, in class order. Hues and order follow a palette that was checked for
-# lightness, chroma and colour-blind separation of *neighbouring* entries. On a segmentation map any
-# two classes can touch, and with 8 hues some pairs stay hard to tell apart (green/orange for
-# red-green colour blindness, red/orange for everyone), so never rely on colour alone: the figure
-# also has a legend and a separate error panel in black/white/grey.
+# One colour per class, in class order. The set was checked for separation of neighbouring entries
+# only; with 8 hues some pairs (green/orange, red/orange) stay hard to tell apart, so figures also
+# carry a legend and a separate error panel.
 CLASS_COLORS_HEX = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948")
 assert len(CLASS_COLORS_HEX) == NUM_CLASSES == len(CLASS_NAMES)
 
@@ -26,15 +24,12 @@ def colorize(labels: np.ndarray) -> np.ndarray:
     """(height, width) class ids -> (height, width, 3) colours. Unlabelled pixels become black."""
     colours = np.zeros((*labels.shape, 3), dtype=np.uint8)
     labelled = labels != IGNORE_INDEX
-    colours[labelled] = _PALETTE[labels[labelled]]  # fancy indexing: one palette row per pixel
+    colours[labelled] = _PALETTE[labels[labelled]]
     return colours
 
 
 def overlay(image: np.ndarray, labels: np.ndarray, alpha: float = 0.5) -> np.ndarray:
-    """Blend class colours over the photo: alpha * colour + (1 - alpha) * photo.
-
-    Unlabelled pixels keep the plain photo, so "not labelled" is not mistaken for a class.
-    """
+    """Blend class colours over the photo; unlabelled pixels keep the plain photo."""
     blended = (1 - alpha) * image.astype(np.float32) + alpha * colorize(labels).astype(np.float32)
     unlabelled = labels == IGNORE_INDEX
     blended[unlabelled] = image[unlabelled]

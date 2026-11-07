@@ -1,15 +1,12 @@
-"""Confusion matrices of a trained model on the VALIDATION split (for error analysis).
+"""Confusion matrices of a trained model on the validation split, for error analysis.
 
   python -m scripts.confusion_matrix --checkpoint checkpoints/b2_dice/best.pt --model b2
 
-One pass over every validation frame, scored at full mask size like evaluate(). Saves:
-  <prefix>.json   overall and per-scene 8x8 pixel counts (row = true class, column = predicted class)
-  <prefix>.npz    one 8x8 table per frame, with each frame's scene and image name, so frames can be ranked
-                  afterwards (see scripts/visualize.py --worst) without running the model again
-  <prefix>.png    heatmap of the overall matrix, each row as a share of that class's pixels
-  <prefix>_per_scene.png   the same heatmap for every scene
-The test split is deliberately not an option here: error analysis is for understanding, and anything
-we change because of it must be judged on validation.
+Scores every validation frame at full mask size and writes, under results/confusion_<run>_val:
+  .json              overall and per-scene pixel counts (row = true class, column = predicted class)
+  .npz               one table per frame, with scene and image name (used by visualize.py --worst)
+  .png, _per_scene.png   heatmaps, each row shown as a share of its class
+The test split is not an option on purpose.
 """
 
 import argparse
