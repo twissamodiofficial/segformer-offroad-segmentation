@@ -108,3 +108,23 @@ def test_no_labelled_pixels_gives_nan_not_zero():
     result = scores(PRED, torch.full((4, 4), IGNORE_INDEX))
     assert torch.isnan(torch.tensor(result["pixel_accuracy"]))
     assert torch.isnan(torch.tensor(result["mean_iou"]))
+
+
+def test_confusion_matrix_rows_are_true_classes_and_columns_are_predictions():
+    metrics = SegmentationMetrics(2)
+    metrics.update(PRED, TRUTH)
+    # class 0: 10 right, 1 pixel called class 1; class 1: 4 right, 1 pixel called class 0 (the lesson's example)
+    assert metrics.confusion_matrix().tolist() == [[10, 1], [1, 4]]
+
+
+def test_ignored_pixels_are_not_in_the_confusion_matrix_and_iou_follows_from_it():
+    target = TRUTH.clone()
+    target[1, 1] = IGNORE_INDEX
+    metrics = SegmentationMetrics(2)
+    metrics.update(PRED, target)
+    confusion = metrics.confusion_matrix()
+    assert confusion.sum().item() == 15  # 16 pixels, one ignored
+    true_positive, false_positive = confusion.diag(), confusion.sum(dim=0) - confusion.diag()
+    false_negative = confusion.sum(dim=1) - confusion.diag()
+    iou = true_positive / (true_positive + false_positive + false_negative)
+    assert iou.tolist() == pytest.approx(metrics.compute()["iou"].tolist())

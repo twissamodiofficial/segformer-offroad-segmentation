@@ -34,6 +34,13 @@ class SegmentationMetrics:
     def reset(self) -> None:
         self._confusion.reset()
 
+    def confusion_matrix(self) -> torch.Tensor:
+        """Pixel counts, shape (num_classes, num_classes): row = true class, column = predicted class.
+
+        The same table every score in compute() is derived from. Ignored pixels are not in it.
+        """
+        return self._confusion.compute()
+
     def compute(self) -> dict:
         confusion = self._confusion.compute()
         # True pixels per class (ignored pixels excluded). Also useful to report next to rare classes.

@@ -1,6 +1,11 @@
-"""Draw random validation frames with the model's prediction next to the ground truth.
+"""Draw validation frames with the model's prediction next to the ground truth.
 
   .venv/bin/python -m scripts.visualize --checkpoint checkpoints/b0_main/best.pt --n 6 --seed 0
+  .venv/bin/python -m scripts.visualize --checkpoint checkpoints/b2_dice/best.pt --model b2 --worst 12
+  .venv/bin/python -m scripts.visualize --checkpoint checkpoints/b2_dice/best.pt --model b2 --worst 8 --by missed_class --class human
+
+The first form draws random frames. --worst draws the frames ranked worst by the per-frame tables that
+scripts.confusion_matrix saves (run that first); --by chooses the ranking.
 
 Each row: photo | ground truth | prediction | errors (grey right, white wrong, black unlabelled).
 Only the validation split can be drawn: the test split stays unseen until the final evaluation.
@@ -20,6 +25,7 @@ import torch.nn.functional as F  # noqa: E402
 from matplotlib.patches import Patch  # noqa: E402
 
 from src.data.dataset import IMAGENET_MEAN, IMAGENET_STD, GooseSegmentationDataset  # noqa: E402
+from src.eval.error_analysis import rank_frames  # noqa: E402
 from src.eval.evaluate import logits_to_labels  # noqa: E402
 from src.eval.metrics import SegmentationMetrics  # noqa: E402
 from src.eval.visualize import CLASS_COLORS_HEX, error_map, overlay  # noqa: E402
@@ -42,11 +48,25 @@ def main():
     parser.add_argument("--model", default="b0", choices=list(MODEL_CHECKPOINTS), help="size the checkpoint was trained as")
     parser.add_argument("--n", type=int, default=6, help="number of random frames")
     parser.add_argument("--seed", type=int, default=0, help="same seed, same frames")
+    parser.add_argument("--worst", type=int, default=None,
+                        help="draw the N worst frames instead of random ones (needs the .npz from scripts.confusion_matrix)")
+    parser.add_argument("--by", default="error_rate", choices=("error_rate", "missed_class"),
+                        help="how --worst ranks frames: share of wrong pixels, or pixels of --class that were missed")
+    parser.add_argument("--class", dest="class_name", default=None, choices=CLASS_NAMES, help="class for --by missed_class")
+    parser.add_argument("--tables", default=None,
+                        help="per-frame tables (default: results/confusion_<run>_val.npz next to the run's name)")
     parser.add_argument("--out", default=None, help="PNG path (default: results/figures/<run>_val_seed<seed>.png)")
     args = parser.parse_args()
+    if args.by == "missed_class" and not args.class_name:
+        parser.error("--by missed_class needs --class")
 
     checkpoint_path = Path(args.checkpoint)
-    out = Path(args.out) if args.out else Path("results/figures") / f"{checkpoint_path.parent.name}_val_seed{args.seed}.png"
+    run = checkpoint_path.parent.name
+    if args.worst:
+        name = f"{run}_val_worst{args.worst}_{args.by}" + (f"_{args.class_name}" if args.class_name else "") + ".png"
+    else:
+        name = f"{run}_val_seed{args.seed}.png"
+    out = Path(args.out) if args.out else Path("results/figures") / name
     out.parent.mkdir(parents=True, exist_ok=True)
 
     model = SegformerLogits(MODEL_CHECKPOINTS[args.model])
@@ -54,8 +74,26 @@ def main():
     model.eval()
 
     dataset = GooseSegmentationDataset("val", return_full_mask=True)
-    indices = np.random.default_rng(args.seed).choice(len(dataset), size=min(args.n, len(dataset)), replace=False)
+    if args.worst:
+        # The tables come from scripts.confusion_matrix, which scores the validation frames in this same
+        # order, so a frame's position in the tables is its index in the dataset.
+        tables_path = Path(args.tables) if args.tables else Path("results") / f"confusion_{run}_val.npz"
+        frame_tables = np.load(tables_path)["frame_confusion"]
+        if len(frame_tables) > len(dataset):
+            raise SystemExit(f"{tables_path} has {len(frame_tables)} frames but the validation split has {len(dataset)}")
+        if len(frame_tables) < len(dataset):
+            print(f"note: the tables cover only the first {len(frame_tables)} of {len(dataset)} frames")
+        class_index = CLASS_NAMES.index(args.class_name) if args.class_name else None
+        ranked = rank_frames(frame_tables, by=args.by, class_index=class_index)[: args.worst]
+        indices = np.array([index for index, _ in ranked])
+        unit = "of labelled pixels wrong" if args.by == "error_rate" else f"{args.class_name} pixels missed"
+        for index, score in ranked:
+            print(f"  frame {index}: {score:.1%} {unit}" if args.by == "error_rate" else f"  frame {index}: {score:,.0f} {unit}")
+    else:
+        indices = np.random.default_rng(args.seed).choice(len(dataset), size=min(args.n, len(dataset)), replace=False)
     print("val frame indices:", indices.tolist())
+    if len(indices) == 0:
+        raise SystemExit("no frames to draw")
 
     figure, axes = plt.subplots(len(indices), 4, figsize=(19, 2.4 * len(indices) + 0.8), squeeze=False)
     for column, title in enumerate(("Photo", "Ground truth", "Prediction", "Errors")):
